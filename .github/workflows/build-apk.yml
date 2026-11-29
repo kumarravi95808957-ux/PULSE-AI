@@ -32,27 +32,33 @@ jobs:
           echo "$SDK_DIR/platform-tools:$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/cmdline-tools/tools/bin" >> "$GITHUB_PATH"
           yes | sdkmanager --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
 
-      - name: Install dependencies & initialize Android
+      - name: Prepare web assets & initialize Capacitor Android
         run: |
           mkdir -p www
-          if [ ! -f "www/index.html" ] && [ -f "pulse_ai.html" ]; then
-            cp pulse_ai.html www/index.html
+          if [ ! -f "www/index.html" ]; then
+            FOUND_HTML=$(find . -maxdepth 3 -iname "*pulse*.html" -o -iname "index.html" 2>/dev/null | grep -v "./node_modules" | grep -v "./android" | head -n 1)
+            if [ -n "$FOUND_HTML" ]; then
+              cp "$FOUND_HTML" www/index.html
+              echo "Copied $FOUND_HTML -> www/index.html"
+            else
+              printf '%s\n' '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>PULSE AI</title></head><body style="background:#05050a;color:#f4f6fb;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;"><div style="text-align:center;"><h2>PULSE AI</h2><p>Upload pulse_ai.html to www/index.html in repository.</p></div></body></html>' > www/index.html
+              echo "Created fallback www/index.html"
+            fi
           fi
+
           npm install
-          npx cap init "PULSE AI" com.ravikumar.pulseai --web-dir www
-          npx cap add android
+          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
+            npx cap init "PULSE AI" com.ravikumar.pulseai --web-dir www
+          fi
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
           npx cap sync android
 
       - name: Set app name and apply logo if present
         run: |
           if [ -f "android/app/src/main/res/values/strings.xml" ]; then
-            python3 -c '
-          import pathlib, re
-          p = pathlib.Path("android/app/src/main/res/values/strings.xml")
-          txt = p.read_text(encoding="utf-8")
-          txt = re.sub(r"<string name=\"app_name\">.*?</string>", "<string name=\"app_name\">PULSE AI</string>", txt)
-          p.write_text(txt, encoding="utf-8")
-          '
+            python3 -c 'import pathlib, re; p = pathlib.Path("android/app/src/main/res/values/strings.xml"); p.write_text(re.sub(r"<string name=\"app_name\">.*?</string>", "<string name=\"app_name\">PULSE AI</string>", p.read_text(encoding="utf-8")), encoding="utf-8")'
           fi
           if [ -f "assets/logo.png" ]; then
             for d in android/app/src/main/res/mipmap-*; do
