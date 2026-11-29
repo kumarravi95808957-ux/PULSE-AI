@@ -34,9 +34,13 @@ jobs:
 
       - name: Install dependencies & initialize Android
         run: |
+          mkdir -p www
+          if [ ! -f "www/index.html" ] && [ -f "pulse_ai.html" ]; then
+            cp pulse_ai.html www/index.html
+          fi
           npm install
-          npx cap init "PULSE AI" com.ravikumar.pulseai --web-dir www || true
-          npx cap add android || true
+          npx cap init "PULSE AI" com.ravikumar.pulseai --web-dir www
+          npx cap add android
           npx cap sync android
 
       - name: Set app name and apply logo if present
